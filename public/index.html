@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LP Position Planner — fee income vs impermanent loss, from CoinGecko data</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f4f6f8; color: #1c2b3a; line-height: 1.5; }
+  header { background: #10233a; color: #fff; padding: 22px 16px; }
+  header h1 { margin: 0 0 4px; font-size: 26px; }
+  header p { margin: 0; color: #b9c7d8; font-size: 15px; }
+  header .meta { margin-top: 6px; font-size: 13px; color: #8fa3b8; }
+  main { max-width: 980px; margin: 0 auto; padding: 18px 16px 40px; }
+  .card { background: #fff; border: 1px solid #dfe4ea; border-radius: 10px; padding: 16px 18px; margin-bottom: 18px; }
+  .kicker { color: #0b6e3f; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin: 0 0 4px; }
+  .hero-num { font-size: 52px; font-weight: 800; line-height: 1.05; margin: 2px 0; }
+  .hero-num.pos { color: #0b6e3f; }
+  .hero-num.neg { color: #b3402e; }
+  .lede { font-size: 16px; margin: 6px 0 0; }
+  .muted { color: #5a6b80; font-size: 14px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+  .controls label { display: block; font-size: 13px; font-weight: 600; color: #3c4c5e; margin-bottom: 4px; }
+  .controls select, .controls input { font-size: 15px; padding: 8px 10px; border: 1px solid #c4ceda; border-radius: 6px; background: #fff; }
+  .seg { display: flex; gap: 0; }
+  .seg button { font-size: 15px; padding: 8px 16px; border: 1px solid #c4ceda; background: #fff; cursor: pointer; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; }
+  .seg button:last-child { border-radius: 0 6px 6px 0; }
+  .seg button.active { background: #10233a; color: #fff; border-color: #10233a; }
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; min-width: 640px; }
+  th, td { padding: 9px 8px; text-align: right; border-bottom: 1px solid #e6ebf0; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: #5a6b80; }
+  tr.best td { background: #f0f7f2; font-weight: 700; }
+  tr.excluded td { color: #8a97a5; font-style: italic; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 20px; background: #eef2f6; color: #3c4c5e; margin-left: 6px; vertical-align: middle; }
+  .badge.api { background: #e3f2e8; color: #0b6e3f; }
+  .badge.assumption { background: #fdf3e3; color: #8a6100; }
+  .bar { height: 6px; border-radius: 3px; background: #e6ebf0; margin-top: 4px; min-width: 60px; }
+  .bar i { display: block; height: 6px; border-radius: 3px; background: #0b6e3f; }
+  h2 { font-size: 20px; margin: 0 0 6px; }
+  h2::after { content: ""; display: block; width: 44px; height: 3px; background: #0b6e3f; margin-top: 6px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .stat { font-size: 13px; color: #5a6b80; }
+  .stat b { display: block; font-size: 19px; color: #1c2b3a; }
+  .warn { background: #fdf6f5; border: 1px solid #f0d5d1; border-radius: 8px; padding: 12px 14px; font-size: 14px; }
+  .warn b { color: #b3402e; }
+  ul.tight { margin: 6px 0; padding-left: 20px; }
+  ul.tight li { margin-bottom: 5px; }
+  footer { text-align: center; color: #7d8ea1; font-size: 13px; padding: 0 16px 30px; }
+  .btn { display: inline-block; font-size: 15px; padding: 9px 18px; border-radius: 6px; border: 1px solid #10233a; background: #10233a; color: #fff; cursor: pointer; text-decoration: none; }
+  .btn.ghost { background: #fff; color: #10233a; }
+  @media (max-width: 640px) {
+    header h1 { font-size: 22px; }
+    .hero-num { font-size: 42px; }
+    .grid2 { grid-template-columns: 1fr; }
+    /* The 7-column table used to scroll sideways at phone width and cut the
+       Net column in half. On small screens hide the two columns whose numbers
+       already appear elsewhere (max drawdown: hero + risk panels; share: the
+       bar under the pool name) so the decision columns fit with no scroll
+       (audit, 2026-12-09). */
+    table { min-width: 0; font-size: 13px; }
+    th, td { padding: 7px 5px; white-space: normal; }
+    th.col-dd, td.col-dd, th.col-share, td.col-share { display: none; }
+    .badge { font-size: 10px; padding: 1px 5px; }
+    .bar { min-width: 40px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>LP Position Planner</h1>
+  <p>Fee income vs impermanent loss for Raydium, Orca and Meteora pools — from real CoinGecko volume and price history. Paper only: no wallet, no live trading, no profit promised.</p>
+  <p class="meta" id="meta">Loading…</p>
+</header>
+<main>
+  <div class="card">
+    <div class="controls">
+      <div>
+        <label for="pair">Pair</label>
+        <select id="pair"><option>SOL/USDC</option><option>SOL/USDT</option></select>
+      </div>
+      <div>
+        <label for="size">Position size (USD)</label>
+        <input id="size" type="number" min="10" step="10" value="1000" style="width:130px">
+      </div>
+      <div>
+        <label>Lookback</label>
+        <div class="seg" id="windowSeg">
+          <button data-w="7">7d</button>
+          <button data-w="30" class="active">30d</button>
+        </div>
+      </div>
+      <div>
+        <label for="tier">Fee tier (assumption)</label>
+        <select id="tier"><option value="0.05">0.05%</option><option value="0.25" selected>0.25%</option><option value="1">1%</option></select>
+      </div>
+    </div>
+    <p class="muted" style="margin:10px 0 0">The fee tier is <b>not</b> in the CoinGecko data for most Solana pools — it is a labelled assumption. Each pool shows where its tier came from, and the sensitivity table shows the fee income at every tier.</p>
+  </div>
+
+  <div class="card" id="hero">
+    <p class="kicker">Best pool by net outcome vs holding</p>
+    <div class="hero-num pos" id="heroNet">—</div>
+    <p class="lede" id="heroLine">Loading…</p>
+    <p class="muted" id="heroSub"></p>
+    <div class="grid2" style="margin-top:12px">
+      <div class="stat"><b id="heroFees">—</b>estimated fee income</div>
+      <div class="stat"><b id="heroIl">—</b>impermanent loss vs holding</div>
+      <div class="stat"><b id="heroPos">—</b>position value now (was <span id="heroWas">—</span>)</div>
+      <div class="stat"><b id="heroDd">—</b>max drawdown in window</div>
+    </div>
+    <p class="muted" id="heroSens" style="margin-top:12px"></p>
+  </div>
+
+  <div class="card">
+    <h2>Compare the pools</h2>
+    <p class="muted">Net vs holding = estimated fee income − IL cost. The winner is the pool that keeps the most after the price move, not the one with the most volume.</p>
+    <div class="table-scroll"><table id="compare">
+      <thead><tr><th>Pool</th><th>Fee income</th><th>IL</th><th>Net vs hold</th><th class="col-dd">Max drawdown</th><th class="col-share">Share of pair volume</th><th>Fee tier</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="muted" id="excluded"></p>
+  </div>
+
+  <div class="card">
+    <h2>Risk, visible</h2>
+    <div class="grid2" id="risk"></div>
+  </div>
+
+  <div class="card">
+    <h2>How the numbers are made — and what they are not</h2>
+    <ul class="tight">
+      <li><b>Fee income</b> = your share of the pool × past volume × fee tier. Share = size ÷ (current reserve + size). Volume is the sum of daily OHLCV volumes over the last N <i>complete</i> UTC days (today's partial day is dropped).</li>
+      <li><b>Impermanent loss</b> is for a <b>full-range</b> position, from the pair's actual price move: IL% = 2√r ÷ (1+r) − 1, r = close ÷ open over the window. Concentrated-liquidity IL depends on the position's price range, which the API does not expose — it is not modelled.</li>
+      <li><b>Fee tier:</b> CoinGecko's <code>pool_fee_percentage</code> is null for most Solana pools (all four SOL/USDC pools; only the Raydium CLMM SOL/USDT pool carries 0.01%). Where the API supplies a tier it is used and labelled "from API"; otherwise the tier is your assumption above.</li>
+      <li><b>Reserve is current, not historical.</b> No endpoint returns a pool's reserve at a past date, so the share uses today's reserve.</li>
+      <li><b>Past volume does not predict future volume.</b> Fee income is an estimate from the window you picked. The price move is history, not a forecast.</li>
+      <li><b>Pool age:</b> flagship pools report <code>pool_created_at</code> of 2026-05-01 — an index backfill stamp, not a real creation time. Age is shown with that caveat and used in no calculation.</li>
+      <li><b>Price is pair-level.</b> OHLCV tracks the base token's USD price, so a pool whose base token is the stablecoin (Orca "USDT / SOL") has a flat ~$1 series. IL and drawdown therefore use one price series per pair, from the top pool whose base token is the pair's base token.</li>
+    </ul>
+    <p>
+      <a class="btn" href="/api/snapshot.json" download>Download the snapshot (JSON)</a>
+      <a class="btn ghost" href="#" id="planBtn">Download the plan (JSON)</a>
+    </p>
+    <p class="muted">Data: CoinGecko API (token pools, pool OHLCV via GeckoTerminal). Every number on this page can be re-derived from <code>data/snapshot.json</code> + the rule in <code>src/plan.mjs</code>. Tests: <code>node --test</code>.</p>
+  </div>
+
+  <div class="card warn" id="errCard" style="display:none"><b>Could not load the plan.</b> <span id="errText"></span></div>
+</main>
+<footer>LP Position Planner · Data: CoinGecko API · Paper only — no wallet, no live trading, no profit promised.</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+const usd = (n) => n === null || n === undefined ? 'n/a' : (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const pct = (n, d = 2) => n === null || n === undefined ? 'n/a' : (n * 100).toFixed(d) + '%';
+let currentPlan = null;
+let windowDays = 30;
+
+async function load() {
+  const pair = $('pair').value;
+  const size = Number($('size').value || 1000);
+  const tier = $('tier').value;
+  $('errCard').style.display = 'none';
+  try {
+    const res = await fetch(`/api/plan?pair=${encodeURIComponent(pair)}&size=${size}&window=${windowDays}d&tier=${tier}`);
+    const plan = await res.json();
+    if (!res.ok) throw new Error(plan.error || ('HTTP ' + res.status));
+    currentPlan = plan;
+    render(plan);
+  } catch (e) {
+    $('errCard').style.display = 'block';
+    $('errText').textContent = e.message;
+  }
+}
+
+function render(plan) {
+  $('meta').textContent = `Data as of ${plan.dataAsOf.slice(0, 10)} · ${plan.pair} · ${plan.windowDays}d window · position $${plan.size.toLocaleString('en-US')} · fee tier ${plan.feeTier * 100}% (assumption unless labelled from API)`;
+  const b = plan.best;
+  if (b) {
+    const hn = $('heroNet');
+    hn.textContent = (b.netVsHold >= 0 ? '+' : '') + usd(b.netVsHold);
+    hn.className = 'hero-num ' + (b.netVsHold >= 0 ? 'pos' : 'neg');
+    $('heroLine').innerHTML = `<b>${b.dex}</b> wins over ${plan.windowDays}d — fees beat IL by ${usd(b.netVsHold)} on a $${plan.size.toLocaleString('en-US')} position.`;
+    $('heroSub').textContent = `Price ${b.window.startPrice.toFixed(2)} → ${b.window.endPrice.toFixed(2)} over ${b.window.startDate} to ${b.window.endDate} (ratio ${b.window.priceRatio.toFixed(4)}). Fee tier ${(b.feeTier * 100).toFixed(2)}% came from the ${b.feeTierSource}.`;
+    $('heroFees').textContent = usd(b.feeIncome);
+    $('heroIl').textContent = usd(b.ilDollars) + '  (' + pct(b.ilPct) + ')';
+    $('heroPos').textContent = usd(b.positionValue);
+    $('heroWas').textContent = usd(plan.size);
+    $('heroDd').textContent = pct(b.maxDrawdown ? b.maxDrawdown.pct : null);
+    const s = b.feeSensitivity;
+    $('heroSens').textContent = `Fee income for ${b.dex} at other tiers: 0.05% → ${usd(s['0.0005'])}, 0.25% → ${usd(s['0.0025'])}, 1% → ${usd(s['0.01'])}. The ranking changes with the tier — check the sensitivity before trusting the winner.`;
+  } else {
+    $('heroNet').textContent = '—';
+    $('heroLine').textContent = 'No pool could be ranked for this window.';
+  }
+  const tb = document.querySelector('#compare tbody');
+  tb.innerHTML = '';
+  for (const p of plan.pools) {
+    const tr = document.createElement('tr');
+    if (p.excluded) {
+      tr.className = 'excluded';
+      tr.innerHTML = `<td>${p.dex}</td><td colspan="6">Excluded: ${p.excluded}</td>`;
+    } else {
+      if (plan.best && p.dex === plan.best.dex) tr.className = 'best';
+      const tierBadge = p.feeTierSource === 'api'
+        ? `<span class="badge api">from API</span>`
+        : `<span class="badge assumption">assumption</span>`;
+      tr.innerHTML = `<td>${p.dex}${plan.best && p.dex === plan.best.dex ? ' ★' : ''}<div class="bar"><i style="width:${Math.round((p.volumeShare || 0) * 100)}%"></i></div></td>
+        <td>${usd(p.feeIncome)}</td><td>${usd(p.ilDollars)}</td><td>${usd(p.netVsHold)}</td>
+        <td class="col-dd">${pct(p.maxDrawdown ? p.maxDrawdown.pct : null)}</td><td class="col-share">${p.volumeShare != null ? pct(p.volumeShare, 1) : 'n/a'}</td>
+        <td>${(p.feeTier * 100).toFixed(2)}%${tierBadge}</td>`;
+    }
+    tb.appendChild(tr);
+  }
+  $('excluded').textContent = plan.pools.some((p) => p.excluded)
+    ? 'Excluded pools are shown, not hidden — a pool with too few daily rows for the window cannot be ranked honestly.'
+    : '';
+  const rk = $('risk');
+  rk.innerHTML = '';
+  for (const p of plan.ranked) {
+    const div = document.createElement('div');
+    div.className = 'stat';
+    div.innerHTML = `<b>${p.dex}</b>Max drawdown ${pct(p.maxDrawdown ? p.maxDrawdown.pct : null)} in-window · price range $${p.window.low.toFixed(2)}–$${p.window.high.toFixed(2)} · reserve ${usd(p.reserveUsd)} · pool created ${String(p.poolCreatedAt || '').slice(0, 10)} (backfill date for flagship pools — see methodology)`;
+    rk.appendChild(div);
+  }
+}
+
+$('pair').addEventListener('change', load);
+$('size').addEventListener('change', load);
+$('tier').addEventListener('change', load);
+document.querySelectorAll('#windowSeg button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#windowSeg button').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    windowDays = Number(btn.dataset.w);
+    load();
+  });
+});
+$('planBtn').addEventListener('click', (e) => {
+  e.preventDefault();
+  if (!currentPlan) return;
+  const blob = new Blob([JSON.stringify(currentPlan, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `lp-plan-${currentPlan.pair.replace('/', '-')}-${currentPlan.windowDays}d.json`;
+  a.click();
+});
+load();
+</script>
+</body>
+</html>
