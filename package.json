@@ -1,0 +1,15 @@
+{
+  "name": "lp-position-planner",
+  "version": "1.0.0",
+  "description": "LP Position Planner — fee income vs impermanent loss for Raydium, Orca and Meteora pools, from live CoinGecko data. Paper only.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "plan": "node plan.mjs",
+    "start": "node server.mjs",
+    "record": "node scripts/record-snapshot.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
